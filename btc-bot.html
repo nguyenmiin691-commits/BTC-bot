@@ -1,0 +1,797 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BTC Bot — Exness Cent</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Inter:wght@300;400;500;600&display=swap');
+
+  :root {
+    --bg0: #0a0c0f;
+    --bg1: #0f1217;
+    --bg2: #151a22;
+    --bg3: #1c2330;
+    --border: #1e2a38;
+    --green: #00e676;
+    --green-dim: #00c853;
+    --green-faint: rgba(0,230,118,0.08);
+    --red: #ff3d57;
+    --red-dim: #d32f4a;
+    --red-faint: rgba(255,61,87,0.08);
+    --yellow: #ffd740;
+    --blue: #448aff;
+    --text1: #e8edf5;
+    --text2: #8899aa;
+    --text3: #4a5568;
+    --mono: 'JetBrains Mono', monospace;
+    --sans: 'Inter', sans-serif;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg0);
+    color: var(--text1);
+    font-family: var(--sans);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* ── HEADER ── */
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 14px 24px;
+    background: var(--bg1);
+    border-bottom: 1px solid var(--border);
+    position: sticky; top: 0; z-index: 100;
+  }
+  .logo {
+    display: flex; align-items: center; gap: 10px;
+    font-family: var(--mono); font-weight: 700; font-size: 15px; letter-spacing: 1px;
+  }
+  .logo-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--green); box-shadow: 0 0 8px var(--green); animation: pulse 2s infinite; }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.4} }
+
+  .header-right { display: flex; align-items: center; gap: 16px; }
+  .bot-status {
+    display: flex; align-items: center; gap: 8px;
+    padding: 6px 14px; border-radius: 6px;
+    font-size: 12px; font-weight: 600; font-family: var(--mono);
+    cursor: pointer; transition: all 0.2s; border: 1px solid;
+  }
+  .bot-status.running { background: var(--green-faint); border-color: var(--green); color: var(--green); }
+  .bot-status.stopped { background: var(--red-faint); border-color: var(--red); color: var(--red); }
+  .status-dot { width: 6px; height: 6px; border-radius: 50%; }
+  .bot-status.running .status-dot { background: var(--green); animation: pulse 1s infinite; }
+  .bot-status.stopped .status-dot { background: var(--red); }
+
+  /* ── TABS ── */
+  .tabs {
+    display: flex; gap: 0;
+    background: var(--bg1);
+    border-bottom: 1px solid var(--border);
+    padding: 0 24px;
+  }
+  .tab {
+    padding: 12px 20px; font-size: 13px; font-weight: 500;
+    color: var(--text2); cursor: pointer; border-bottom: 2px solid transparent;
+    transition: all 0.2s; white-space: nowrap;
+  }
+  .tab:hover { color: var(--text1); }
+  .tab.active { color: var(--green); border-bottom-color: var(--green); }
+
+  /* ── LAYOUT ── */
+  .page { display: none; padding: 20px 24px; }
+  .page.active { display: block; }
+
+  /* ── STAT CARDS ── */
+  .stat-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 20px; }
+  .stat-card {
+    background: var(--bg2); border: 1px solid var(--border);
+    border-radius: 8px; padding: 16px;
+  }
+  .stat-label { font-size: 11px; color: var(--text2); text-transform: uppercase; letter-spacing: 0.8px; margin-bottom: 8px; }
+  .stat-value { font-family: var(--mono); font-size: 22px; font-weight: 700; }
+  .stat-value.green { color: var(--green); }
+  .stat-value.red { color: var(--red); }
+  .stat-value.yellow { color: var(--yellow); }
+  .stat-sub { font-size: 11px; color: var(--text3); margin-top: 4px; font-family: var(--mono); }
+
+  /* ── SIGNAL PANEL ── */
+  .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 20px; }
+  .panel {
+    background: var(--bg2); border: 1px solid var(--border);
+    border-radius: 8px; overflow: hidden;
+  }
+  .panel-header {
+    padding: 12px 16px; background: var(--bg3); border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .panel-title { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.8px; color: var(--text2); }
+  .panel-body { padding: 16px; }
+
+  /* ── SIGNAL DISPLAY ── */
+  .signal-block {
+    display: flex; flex-direction: column; gap: 12px;
+  }
+  .signal-row {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 10px 12px; border-radius: 6px; border: 1px solid var(--border);
+    background: var(--bg1);
+  }
+  .signal-label { font-size: 12px; color: var(--text2); }
+  .signal-val { font-family: var(--mono); font-size: 13px; font-weight: 600; }
+  .badge {
+    padding: 3px 10px; border-radius: 4px; font-size: 11px; font-weight: 700;
+    font-family: var(--mono); letter-spacing: 0.5px;
+  }
+  .badge.up { background: var(--green-faint); color: var(--green); border: 1px solid var(--green); }
+  .badge.down { background: var(--red-faint); color: var(--red); border: 1px solid var(--red); }
+  .badge.neutral { background: rgba(255,215,64,0.1); color: var(--yellow); border: 1px solid var(--yellow); }
+  .badge.wait { background: rgba(68,138,255,0.1); color: var(--blue); border: 1px solid var(--blue); }
+
+  /* ── VOLUME BAR ── */
+  .vol-bar-wrap { margin-top: 6px; }
+  .vol-bar-label { display: flex; justify-content: space-between; font-size: 11px; color: var(--text3); margin-bottom: 4px; }
+  .vol-bar-track { height: 6px; background: var(--bg3); border-radius: 3px; overflow: hidden; }
+  .vol-bar-fill { height: 100%; border-radius: 3px; transition: width 0.5s, background 0.5s; }
+
+  /* ── FLOW CHART ── */
+  .flow { display: flex; flex-direction: column; gap: 0; }
+  .flow-step {
+    display: flex; align-items: flex-start; gap: 12px; padding: 10px 0;
+    border-left: 2px solid var(--border); margin-left: 8px; padding-left: 16px;
+    position: relative;
+  }
+  .flow-step::before {
+    content: ''; position: absolute; left: -5px; top: 14px;
+    width: 8px; height: 8px; border-radius: 50%; background: var(--border);
+  }
+  .flow-step.active-step { border-left-color: var(--green); }
+  .flow-step.active-step::before { background: var(--green); box-shadow: 0 0 6px var(--green); }
+  .flow-step.done::before { background: var(--text3); }
+  .flow-step-label { font-size: 12px; color: var(--text2); line-height: 1.5; }
+  .flow-step-label strong { color: var(--text1); display: block; }
+
+  /* ── ORDERS TABLE ── */
+  .orders-table { width: 100%; border-collapse: collapse; font-size: 12px; font-family: var(--mono); }
+  .orders-table th {
+    text-align: left; padding: 8px 12px; color: var(--text3);
+    text-transform: uppercase; font-size: 10px; letter-spacing: 0.8px;
+    border-bottom: 1px solid var(--border);
+  }
+  .orders-table td { padding: 10px 12px; border-bottom: 1px solid var(--border); }
+  .orders-table tr:last-child td { border-bottom: none; }
+  .orders-table tr:hover td { background: var(--bg3); }
+  .pnl-pos { color: var(--green); }
+  .pnl-neg { color: var(--red); }
+  .dir-buy { color: var(--green); font-weight: 700; }
+  .dir-sell { color: var(--red); font-weight: 700; }
+
+  /* ── LOG ── */
+  .log-box {
+    background: var(--bg1); border: 1px solid var(--border); border-radius: 8px;
+    padding: 12px 16px; height: 180px; overflow-y: auto;
+    font-family: var(--mono); font-size: 11px; line-height: 1.7;
+  }
+  .log-box::-webkit-scrollbar { width: 4px; }
+  .log-box::-webkit-scrollbar-track { background: var(--bg1); }
+  .log-box::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+  .log-line { display: flex; gap: 12px; }
+  .log-time { color: var(--text3); min-width: 80px; }
+  .log-msg.info { color: var(--text2); }
+  .log-msg.signal { color: var(--yellow); }
+  .log-msg.buy { color: var(--green); }
+  .log-msg.sell { color: var(--red); }
+  .log-msg.tp { color: var(--green); font-weight: 700; }
+  .log-msg.sl { color: var(--red); font-weight: 700; }
+
+  /* ── SETTINGS ── */
+  .settings-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .settings-section {
+    background: var(--bg2); border: 1px solid var(--border);
+    border-radius: 8px; overflow: hidden;
+  }
+  .settings-section.full { grid-column: 1/-1; }
+  .form-row { padding: 12px 16px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+  .form-row:last-child { border-bottom: none; }
+  .form-label { font-size: 13px; color: var(--text2); }
+  .form-label span { display: block; font-size: 11px; color: var(--text3); margin-top: 2px; }
+  .form-input {
+    background: var(--bg1); border: 1px solid var(--border); border-radius: 6px;
+    color: var(--text1); font-family: var(--mono); font-size: 13px;
+    padding: 7px 12px; width: 160px; outline: none; transition: border 0.2s;
+  }
+  .form-input:focus { border-color: var(--blue); }
+  .form-input.secret { letter-spacing: 2px; }
+  .save-btn {
+    padding: 8px 20px; border-radius: 6px; border: none; cursor: pointer;
+    font-weight: 600; font-size: 13px; font-family: var(--sans);
+    background: var(--blue); color: #fff; transition: all 0.2s;
+  }
+  .save-btn:hover { opacity: 0.85; }
+  .danger-btn {
+    padding: 8px 20px; border-radius: 6px; border: 1px solid var(--red); cursor: pointer;
+    font-weight: 600; font-size: 13px; font-family: var(--sans);
+    background: var(--red-faint); color: var(--red); transition: all 0.2s;
+  }
+  .toggle-wrap { display: flex; align-items: center; gap: 8px; }
+  .toggle { position: relative; width: 40px; height: 22px; }
+  .toggle input { opacity: 0; width: 0; height: 0; }
+  .toggle-slider {
+    position: absolute; inset: 0; border-radius: 11px; background: var(--bg3);
+    border: 1px solid var(--border); cursor: pointer; transition: 0.3s;
+  }
+  .toggle-slider::before {
+    content: ''; position: absolute; width: 16px; height: 16px; border-radius: 50%;
+    background: var(--text3); top: 2px; left: 2px; transition: 0.3s;
+  }
+  .toggle input:checked + .toggle-slider { background: var(--green-faint); border-color: var(--green); }
+  .toggle input:checked + .toggle-slider::before { background: var(--green); transform: translateX(18px); }
+
+  /* ── RESPONSIVE ── */
+  @media (max-width: 768px) {
+    .stat-row { grid-template-columns: repeat(2, 1fr); }
+    .two-col { grid-template-columns: 1fr; }
+    .settings-grid { grid-template-columns: 1fr; }
+    .settings-section.full { grid-column: 1; }
+    header { padding: 12px 16px; }
+    .page { padding: 16px; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <div class="logo-dot"></div>
+    BTC · CENT · BOT
+  </div>
+  <div class="header-right">
+    <div style="font-size:12px;color:var(--text2);font-family:var(--mono)" id="live-price">BTC/USD <span style="color:var(--text1)">--,---</span></div>
+    <div class="bot-status stopped" id="bot-toggle" onclick="toggleBot()">
+      <div class="status-dot"></div>
+      <span id="bot-label">DỪNG</span>
+    </div>
+  </div>
+</header>
+
+<div class="tabs">
+  <div class="tab active" onclick="switchTab('dashboard')">📊 Dashboard</div>
+  <div class="tab" onclick="switchTab('orders')">📋 Lệnh</div>
+  <div class="tab" onclick="switchTab('settings')">⚙️ Cài đặt</div>
+</div>
+
+<!-- DASHBOARD -->
+<div class="page active" id="tab-dashboard">
+
+  <div class="stat-row">
+    <div class="stat-card">
+      <div class="stat-label">PnL Hôm nay</div>
+      <div class="stat-value green" id="pnl-today">+0</div>
+      <div class="stat-sub">cent</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Lệnh mở</div>
+      <div class="stat-value yellow" id="open-count">0</div>
+      <div class="stat-sub">đang chạy</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Winrate</div>
+      <div class="stat-value" id="winrate" style="color:var(--text1)">--%</div>
+      <div class="stat-sub" id="win-stat">0W / 0L</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Tổng lệnh</div>
+      <div class="stat-value" style="color:var(--blue)" id="total-trades">0</div>
+      <div class="stat-sub">hôm nay</div>
+    </div>
+  </div>
+
+  <div class="two-col">
+    <!-- SIGNAL H4 + M5 -->
+    <div class="panel">
+      <div class="panel-header">
+        <span class="panel-title">Tín hiệu realtime</span>
+        <span style="font-size:11px;color:var(--text3);font-family:var(--mono)" id="sig-time">--:--:--</span>
+      </div>
+      <div class="panel-body">
+        <div class="signal-block">
+          <div class="signal-row">
+            <span class="signal-label">H4 Volume</span>
+            <span class="badge neutral" id="h4-badge">CHỜ DỮ LIỆU</span>
+          </div>
+          <div class="vol-bar-wrap">
+            <div class="vol-bar-label"><span>H4 Vol</span><span id="h4-vol-val">0%</span></div>
+            <div class="vol-bar-track"><div class="vol-bar-fill" id="h4-bar" style="width:0%;background:var(--text3)"></div></div>
+          </div>
+
+          <div class="signal-row" style="margin-top:4px">
+            <span class="signal-label">M5 Volume</span>
+            <span class="badge neutral" id="m5-badge">CHỜ DỮ LIỆU</span>
+          </div>
+          <div class="vol-bar-wrap">
+            <div class="vol-bar-label"><span>M5 Vol</span><span id="m5-vol-val">0%</span></div>
+            <div class="vol-bar-track"><div class="vol-bar-fill" id="m5-bar" style="width:0%;background:var(--text3)"></div></div>
+          </div>
+
+          <div class="signal-row" style="margin-top:4px">
+            <span class="signal-label">Lệnh tiếp theo</span>
+            <span class="badge wait" id="next-action">ĐANG PHÂN TÍCH</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- LOGIC FLOW -->
+    <div class="panel">
+      <div class="panel-header">
+        <span class="panel-title">Trạng thái logic</span>
+      </div>
+      <div class="panel-body">
+        <div class="flow" id="logic-flow">
+          <div class="flow-step active-step" id="step1">
+            <div class="flow-step-label"><strong>Bước 1 — H4 xu hướng</strong>Đang đọc volume H4...</div>
+          </div>
+          <div class="flow-step" id="step2">
+            <div class="flow-step-label"><strong>Bước 2 — M5 volume</strong>Chờ xác nhận H4</div>
+          </div>
+          <div class="flow-step" id="step3">
+            <div class="flow-step-label"><strong>Bước 3 — Tín hiệu vào</strong>Chờ M5 chạm 0</div>
+          </div>
+          <div class="flow-step" id="step4">
+            <div class="flow-step-label"><strong>Bước 4 — Xác nhận hướng</strong>Chờ tín hiệu</div>
+          </div>
+          <div class="flow-step" id="step5">
+            <div class="flow-step-label"><strong>Bước 5 — Vào lệnh</strong>TP +200 / SL -3000 cent</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- LOG -->
+  <div class="panel">
+    <div class="panel-header">
+      <span class="panel-title">Activity Log</span>
+      <span style="font-size:11px;color:var(--blue);cursor:pointer" onclick="clearLog()">Xoá log</span>
+    </div>
+    <div class="panel-body" style="padding:0">
+      <div class="log-box" id="log-box">
+        <div class="log-line"><span class="log-time">--:--:--</span><span class="log-msg info">Bot đang chờ kết nối MT5...</span></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ORDERS -->
+<div class="page" id="tab-orders">
+  <div class="panel" style="margin-bottom:16px">
+    <div class="panel-header">
+      <span class="panel-title">Lệnh đang mở</span>
+      <span class="badge neutral" id="open-badge">0 lệnh</span>
+    </div>
+    <div class="panel-body" style="padding:0;overflow-x:auto">
+      <table class="orders-table">
+        <thead><tr>
+          <th>#Ticket</th><th>Hướng</th><th>Giá vào</th><th>Vol</th><th>TP</th><th>SL</th><th>PnL</th><th>Thời gian</th>
+        </tr></thead>
+        <tbody id="open-orders"><tr><td colspan="8" style="text-align:center;color:var(--text3);padding:24px">Chưa có lệnh mở</td></tr></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="panel-header">
+      <span class="panel-title">Lịch sử lệnh hôm nay</span>
+    </div>
+    <div class="panel-body" style="padding:0;overflow-x:auto">
+      <table class="orders-table">
+        <thead><tr>
+          <th>#Ticket</th><th>Hướng</th><th>Giá vào</th><th>Giá ra</th><th>PnL</th><th>Kết quả</th><th>Đóng lúc</th>
+        </tr></thead>
+        <tbody id="history-orders"><tr><td colspan="7" style="text-align:center;color:var(--text3);padding:24px">Chưa có lịch sử</td></tr></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- SETTINGS -->
+<div class="page" id="tab-settings">
+  <div class="settings-grid">
+    <div class="settings-section">
+      <div class="panel-header"><span class="panel-title">🔗 Kết nối MT5</span></div>
+      <div class="form-row">
+        <div class="form-label">MetaApi Token<span>Lấy tại metaapi.cloud</span></div>
+        <input class="form-input secret" type="password" id="api-token" placeholder="••••••••">
+      </div>
+      <div class="form-row">
+        <div class="form-label">Account ID<span>MT5 Account ID</span></div>
+        <input class="form-input" type="text" id="account-id" placeholder="abc123...">
+      </div>
+      <div class="form-row">
+        <div style="flex:1"></div>
+        <button class="save-btn" onclick="saveConnection()">Kết nối</button>
+      </div>
+    </div>
+
+    <div class="settings-section">
+      <div class="panel-header"><span class="panel-title">⚙️ Tham số giao dịch</span></div>
+      <div class="form-row">
+        <div class="form-label">Volume / lệnh<span>Cent lot</span></div>
+        <input class="form-input" type="number" id="cfg-vol" value="1" step="0.1">
+      </div>
+      <div class="form-row">
+        <div class="form-label">Take Profit<span>Cent</span></div>
+        <input class="form-input" type="number" id="cfg-tp" value="200">
+      </div>
+      <div class="form-row">
+        <div class="form-label">Stop Loss<span>Cent (nhập số dương)</span></div>
+        <input class="form-input" type="number" id="cfg-sl" value="3000">
+      </div>
+      <div class="form-row">
+        <div style="flex:1"></div>
+        <button class="save-btn" onclick="saveConfig()">Lưu</button>
+      </div>
+    </div>
+
+    <div class="settings-section">
+      <div class="panel-header"><span class="panel-title">📡 Tài sản & Khung</span></div>
+      <div class="form-row">
+        <div class="form-label">Symbol</div>
+        <input class="form-input" type="text" id="cfg-symbol" value="BTCUSD">
+      </div>
+      <div class="form-row">
+        <div class="form-label">Khung trend<span>Xác định xu hướng</span></div>
+        <input class="form-input" type="text" id="cfg-h4" value="H4" readonly style="color:var(--text3)">
+      </div>
+      <div class="form-row">
+        <div class="form-label">Khung vào lệnh</div>
+        <input class="form-input" type="text" id="cfg-m5" value="M5" readonly style="color:var(--text3)">
+      </div>
+    </div>
+
+    <div class="settings-section">
+      <div class="panel-header"><span class="panel-title">🔔 Thông báo</span></div>
+      <div class="form-row">
+        <div class="form-label">Thông báo vào lệnh<span>Hiện alert khi mở lệnh</span></div>
+        <label class="toggle"><input type="checkbox" id="notif-entry" checked><span class="toggle-slider"></span></label>
+      </div>
+      <div class="form-row">
+        <div class="form-label">Thông báo TP/SL<span>Khi đóng lệnh</span></div>
+        <label class="toggle"><input type="checkbox" id="notif-close" checked><span class="toggle-slider"></span></label>
+      </div>
+      <div class="form-row">
+        <div class="form-label">Âm thanh</div>
+        <label class="toggle"><input type="checkbox" id="notif-sound"><span class="toggle-slider"></span></label>
+      </div>
+    </div>
+
+    <div class="settings-section full">
+      <div class="panel-header"><span class="panel-title">⚠️ Nguy hiểm</span></div>
+      <div class="form-row">
+        <div class="form-label">Đóng tất cả lệnh đang mở<span>Không thể hoàn tác</span></div>
+        <button class="danger-btn" onclick="closeAll()">Đóng tất cả</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ── STATE ──
+let botRunning = false;
+let wins = 0, losses = 0, pnlToday = 0, totalTrades = 0;
+let openOrders = [];
+let historyOrders = [];
+let ticketCounter = 100001;
+let logLines = [];
+let simInterval = null;
+
+// Config
+let cfg = { vol: 1, tp: 200, sl: 3000, symbol: 'BTCUSD' };
+
+// ── TABS ──
+function switchTab(name) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.getElementById('tab-' + name).classList.add('active');
+  event.target.classList.add('active');
+}
+
+// ── BOT TOGGLE ──
+function toggleBot() {
+  botRunning = !botRunning;
+  const btn = document.getElementById('bot-toggle');
+  const lbl = document.getElementById('bot-label');
+  if (botRunning) {
+    btn.className = 'bot-status running';
+    lbl.textContent = 'ĐANG CHẠY';
+    addLog('Bot đã khởi động — theo dõi BTCUSD H4/M5', 'info');
+    startSim();
+  } else {
+    btn.className = 'bot-status stopped';
+    lbl.textContent = 'DỪNG';
+    addLog('Bot dừng bởi người dùng', 'signal');
+    stopSim();
+  }
+}
+
+// ── LOG ──
+function addLog(msg, type = 'info') {
+  const now = new Date();
+  const t = now.toTimeString().slice(0,8);
+  logLines.push({ t, msg, type });
+  if (logLines.length > 100) logLines.shift();
+  renderLog();
+}
+function renderLog() {
+  const box = document.getElementById('log-box');
+  box.innerHTML = logLines.map(l =>
+    `<div class="log-line"><span class="log-time">${l.t}</span><span class="log-msg ${l.type}">${l.msg}</span></div>`
+  ).join('');
+  box.scrollTop = box.scrollHeight;
+}
+function clearLog() { logLines = []; renderLog(); }
+
+// ── STATS ──
+function updateStats() {
+  document.getElementById('pnl-today').textContent = (pnlToday >= 0 ? '+' : '') + pnlToday;
+  document.getElementById('pnl-today').className = 'stat-value ' + (pnlToday >= 0 ? 'green' : 'red');
+  document.getElementById('open-count').textContent = openOrders.length;
+  document.getElementById('total-trades').textContent = totalTrades;
+  const wr = totalTrades > 0 ? Math.round(wins / totalTrades * 100) : '--';
+  document.getElementById('winrate').textContent = totalTrades > 0 ? wr + '%' : '--%';
+  document.getElementById('win-stat').textContent = `${wins}W / ${losses}L`;
+  document.getElementById('open-badge').textContent = openOrders.length + ' lệnh';
+}
+
+// ── ORDERS RENDER ──
+function renderOrders() {
+  const ob = document.getElementById('open-orders');
+  if (openOrders.length === 0) {
+    ob.innerHTML = '<tr><td colspan="8" style="text-align:center;color:var(--text3);padding:24px">Chưa có lệnh mở</td></tr>';
+  } else {
+    ob.innerHTML = openOrders.map(o => {
+      const pnlClass = o.pnl >= 0 ? 'pnl-pos' : 'pnl-neg';
+      const dirClass = o.dir === 'BUY' ? 'dir-buy' : 'dir-sell';
+      return `<tr>
+        <td>#${o.ticket}</td>
+        <td class="${dirClass}">${o.dir}</td>
+        <td>${o.entry.toLocaleString()}</td>
+        <td>${o.vol}</td>
+        <td style="color:var(--green)">+${cfg.tp}</td>
+        <td style="color:var(--red)">-${cfg.sl}</td>
+        <td class="${pnlClass}">${o.pnl >= 0 ? '+' : ''}${o.pnl}</td>
+        <td style="color:var(--text3)">${o.time}</td>
+      </tr>`;
+    }).join('');
+  }
+
+  const hb = document.getElementById('history-orders');
+  if (historyOrders.length === 0) {
+    hb.innerHTML = '<tr><td colspan="7" style="text-align:center;color:var(--text3);padding:24px">Chưa có lịch sử</td></tr>';
+  } else {
+    hb.innerHTML = historyOrders.slice().reverse().map(o => {
+      const pnlClass = o.pnl > 0 ? 'pnl-pos' : 'pnl-neg';
+      const dirClass = o.dir === 'BUY' ? 'dir-buy' : 'dir-sell';
+      const result = o.pnl > 0 ? '<span style="color:var(--green)">TP ✓</span>' : '<span style="color:var(--red)">SL ✗</span>';
+      return `<tr>
+        <td>#${o.ticket}</td>
+        <td class="${dirClass}">${o.dir}</td>
+        <td>${o.entry.toLocaleString()}</td>
+        <td>${o.exit.toLocaleString()}</td>
+        <td class="${pnlClass}">${o.pnl > 0 ? '+' : ''}${o.pnl}</td>
+        <td>${result}</td>
+        <td style="color:var(--text3)">${o.closeTime}</td>
+      </tr>`;
+    }).join('');
+  }
+}
+
+// ── SIMULATION ENGINE ──
+let btcPrice = 61442;
+let h4Vol = 0.6, m5Vol = 0.7;
+let h4Trend = 'DOWN'; // UP / DOWN
+let m5State = 'GREEN'; // GREEN / FADING / ZERO / RED / REBOUNDING
+let m5Pct = 70;
+let stepActive = 1;
+let waitingRebound = false;
+let simTick = 0;
+
+function startSim() {
+  simInterval = setInterval(simStep, 2000);
+}
+function stopSim() {
+  if (simInterval) clearInterval(simInterval);
+  simInterval = null;
+}
+
+function simStep() {
+  simTick++;
+  const now = new Date().toTimeString().slice(0,8);
+  document.getElementById('sig-time').textContent = now;
+
+  // Drift BTC price
+  btcPrice += (Math.random() - 0.52) * 80;
+  btcPrice = Math.round(btcPrice);
+  document.getElementById('live-price').innerHTML = `BTC/USD <span style="color:var(--text1)">${btcPrice.toLocaleString()}</span>`;
+
+  // Simulate H4 volume randomly shifting
+  if (simTick % 15 === 0) {
+    h4Trend = Math.random() > 0.45 ? 'DOWN' : 'UP';
+    addLog(`H4 xu hướng chuyển → ${h4Trend}`, 'signal');
+  }
+
+  // Simulate M5 volume progression
+  if (h4Trend === 'DOWN') {
+    // Sell logic
+    if (m5State === 'GREEN') {
+      m5Pct = Math.max(0, m5Pct - Math.random() * 15);
+      if (m5Pct <= 5) { m5State = 'ZERO'; addLog('M5 volume chạm 0 — kiểm tra tín hiệu SELL', 'signal'); }
+    } else if (m5State === 'ZERO') {
+      if (Math.random() > 0.5) {
+        m5State = 'RED'; m5Pct = 30;
+        addLog('M5 volume → ĐỎ — VÀO LỆNH SELL ✅', 'sell');
+        openOrder('SELL');
+      } else {
+        m5State = 'REBOUNDING'; m5Pct = 20;
+        waitingRebound = true;
+        addLog('M5 bật lại XANH — đợi đỉnh rồi mới SELL', 'signal');
+      }
+    } else if (m5State === 'RED') {
+      m5Pct = Math.min(80, m5Pct + Math.random() * 10);
+      m5State = 'GREEN'; m5Pct = 60;
+    } else if (m5State === 'REBOUNDING') {
+      m5Pct = Math.min(90, m5Pct + Math.random() * 20);
+      if (m5Pct >= 75 && Math.random() > 0.4) {
+        m5State = 'FADING'; addLog('M5 xanh đạt đỉnh — nhạt dần → chuẩn bị SELL', 'signal');
+      }
+    } else if (m5State === 'FADING') {
+      m5Pct = Math.max(0, m5Pct - Math.random() * 25);
+      if (m5Pct <= 10) {
+        addLog('M5 nhạt hẳn — VÀO LỆNH SELL (sau rebound) ✅', 'sell');
+        openOrder('SELL'); m5State = 'RED'; m5Pct = 30;
+        waitingRebound = false;
+      }
+    }
+  } else {
+    // BUY logic (mirror)
+    if (m5State === 'RED' || m5State === 'GREEN') {
+      m5Pct = Math.max(0, m5Pct - Math.random() * 15);
+      if (m5Pct <= 5) { m5State = 'ZERO'; addLog('M5 volume chạm 0 — kiểm tra tín hiệu BUY', 'signal'); }
+    } else if (m5State === 'ZERO') {
+      if (Math.random() > 0.5) {
+        m5State = 'GREEN'; m5Pct = 30;
+        addLog('M5 volume → XANH — VÀO LỆNH BUY ✅', 'buy');
+        openOrder('BUY');
+      } else {
+        m5State = 'REBOUNDING'; m5Pct = 20;
+        addLog('M5 bật lại ĐỎ — đợi đỉnh rồi mới BUY', 'signal');
+      }
+    } else if (m5State === 'REBOUNDING') {
+      m5Pct = Math.min(90, m5Pct + Math.random() * 20);
+      if (m5Pct >= 75 && Math.random() > 0.4) {
+        m5State = 'FADING'; addLog('M5 đỏ đạt đỉnh — nhạt dần → chuẩn bị BUY', 'signal');
+      }
+    } else if (m5State === 'FADING') {
+      m5Pct = Math.max(0, m5Pct - Math.random() * 25);
+      if (m5Pct <= 10) {
+        addLog('M5 nhạt hẳn — VÀO LỆNH BUY (sau rebound) ✅', 'buy');
+        openOrder('BUY'); m5State = 'GREEN'; m5Pct = 30;
+      }
+    }
+  }
+
+  // Update H4 bar
+  const h4Pct = h4Trend === 'UP' ? 65 + Math.random()*20 : 15 + Math.random()*20;
+  document.getElementById('h4-bar').style.width = h4Pct + '%';
+  document.getElementById('h4-bar').style.background = h4Trend === 'UP' ? 'var(--green)' : 'var(--red)';
+  document.getElementById('h4-vol-val').textContent = Math.round(h4Pct) + '%';
+  document.getElementById('h4-badge').textContent = h4Trend === 'UP' ? '↑ TĂNG' : '↓ GIẢM';
+  document.getElementById('h4-badge').className = 'badge ' + (h4Trend === 'UP' ? 'up' : 'down');
+
+  // Update M5 bar
+  const m5Color = m5State === 'GREEN' || m5State === 'REBOUNDING' ? 'var(--green)' :
+                  m5State === 'RED' ? 'var(--red)' :
+                  m5State === 'FADING' ? 'var(--yellow)' : 'var(--text3)';
+  document.getElementById('m5-bar').style.width = m5Pct + '%';
+  document.getElementById('m5-bar').style.background = m5Color;
+  document.getElementById('m5-vol-val').textContent = Math.round(m5Pct) + '%';
+
+  const m5Label = {GREEN:'XANH',RED:'ĐỎ',ZERO:'CHẠM 0',FADING:'NHẠT DẦN',REBOUNDING:'BẬT LẠI'}[m5State] || m5State;
+  document.getElementById('m5-badge').textContent = m5Label;
+  document.getElementById('m5-badge').className = 'badge ' + (
+    m5State==='GREEN'||m5State==='REBOUNDING'?'up':
+    m5State==='RED'?'down':
+    m5State==='ZERO'?'neutral':'wait'
+  );
+
+  // Next action
+  let nextAct = h4Trend === 'DOWN' ? 'CHỜ M5 → 0 (SELL)' : 'CHỜ M5 → 0 (BUY)';
+  if (m5State === 'ZERO') nextAct = 'XÁC NHẬN HƯỚNG';
+  if (m5State === 'REBOUNDING') nextAct = 'ĐỢI ĐỈNH';
+  if (m5State === 'FADING') nextAct = waitingRebound ? 'VÀO KHI NHẠT' : 'VÀO LỆNH';
+  document.getElementById('next-action').textContent = nextAct;
+
+  // Update flow steps
+  updateFlowSteps();
+
+  // Update open orders PnL (simulate float)
+  openOrders.forEach(o => {
+    const drift = (Math.random() - 0.48) * 50;
+    o.pnl = Math.round(o.pnl + drift);
+    // Auto TP/SL
+    if (o.pnl >= cfg.tp) { closeOrder(o, cfg.tp, 'TP'); }
+    else if (o.pnl <= -cfg.sl) { closeOrder(o, -cfg.sl, 'SL'); }
+  });
+
+  updateStats();
+  renderOrders();
+}
+
+function updateFlowSteps() {
+  const steps = ['step1','step2','step3','step4','step5'];
+  const activeMap = {
+    'GREEN': 2, 'RED': 2, 'FADING': 3, 'ZERO': 3, 'REBOUNDING': 4
+  };
+  const active = activeMap[m5State] || 1;
+  steps.forEach((s, i) => {
+    const el = document.getElementById(s);
+    el.className = 'flow-step ' + (i+1 === active ? 'active-step' : i+1 < active ? 'done' : '');
+  });
+}
+
+function openOrder(dir) {
+  const now = new Date().toTimeString().slice(0,8);
+  const order = {
+    ticket: ticketCounter++,
+    dir, entry: btcPrice,
+    vol: cfg.vol, pnl: 0, time: now
+  };
+  openOrders.push(order);
+  totalTrades++;
+  addLog(`#${order.ticket} ${dir} @ ${btcPrice.toLocaleString()} | TP +${cfg.tp} SL -${cfg.sl}`, dir === 'BUY' ? 'buy' : 'sell');
+}
+
+function closeOrder(order, finalPnl, reason) {
+  openOrders = openOrders.filter(o => o.ticket !== order.ticket);
+  pnlToday += finalPnl;
+  if (finalPnl > 0) wins++; else losses++;
+  historyOrders.push({
+    ticket: order.ticket, dir: order.dir,
+    entry: order.entry, exit: btcPrice,
+    pnl: finalPnl, closeTime: new Date().toTimeString().slice(0,8)
+  });
+  addLog(`#${order.ticket} đóng ${reason} | PnL ${finalPnl > 0 ? '+' : ''}${finalPnl} cent`, finalPnl > 0 ? 'tp' : 'sl');
+}
+
+// ── SETTINGS ──
+function saveConnection() {
+  const token = document.getElementById('api-token').value;
+  const acc = document.getElementById('account-id').value;
+  if (!token || !acc) { alert('Nhập đủ MetaApi Token và Account ID'); return; }
+  addLog('Đang kết nối MT5 qua MetaApi...', 'info');
+  setTimeout(() => addLog('✓ Kết nối thành công (demo simulation)', 'buy'), 1000);
+}
+
+function saveConfig() {
+  cfg.vol = parseFloat(document.getElementById('cfg-vol').value) || 1;
+  cfg.tp = parseInt(document.getElementById('cfg-tp').value) || 200;
+  cfg.sl = parseInt(document.getElementById('cfg-sl').value) || 3000;
+  cfg.symbol = document.getElementById('cfg-symbol').value || 'BTCUSD';
+  addLog(`Config lưu: Vol=${cfg.vol} TP=+${cfg.tp} SL=-${cfg.sl} ${cfg.symbol}`, 'signal');
+}
+
+function closeAll() {
+  if (openOrders.length === 0) { alert('Không có lệnh nào đang mở'); return; }
+  if (!confirm(`Đóng tất cả ${openOrders.length} lệnh?`)) return;
+  [...openOrders].forEach(o => closeOrder(o, o.pnl, 'Manual'));
+  addLog('Đóng tất cả lệnh thủ công', 'signal');
+  updateStats(); renderOrders();
+}
+</script>
+</body>
+</html>
